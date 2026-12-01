@@ -1,0 +1,171 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<title>Simple Chainage</title>
+<style>
+  :root { --ink:#eaf3ff; --dim:#9fc0ee; --glass:rgba(10,30,80,.55); --edge:rgba(120,180,255,.45); --acc:#4aa3ff; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; background:#020a1f; display:grid; place-items:center; font-family:Segoe UI,system-ui,sans-serif; color:var(--ink); }
+  #app { position:relative; width:min(100vw, calc(100vh*1.5)); aspect-ratio:3/2; background:url("Clean dark mini.png") center/100% 100% no-repeat; container-type:inline-size; user-select:none; }
+  .abs { position:absolute; }
+  /* Value fields (left) */
+  #fields { left:5.5%; top:7%; width:45%; display:flex; flex-direction:column; gap:2cqw; }
+  .grp { position:relative; background:var(--glass); border:1px solid var(--edge); border-radius:1.6cqw; padding:1cqw 1.8cqw 1.3cqw; }
+  .grp h2 { margin:0 0 .6cqw; font-size:1.8cqw; font-weight:600; letter-spacing:.12em; text-transform:uppercase; color:var(--dim); }
+  .ref { position:absolute; left:calc(100% + .8cqw); top:0; width:15.9cqw; height:100%; padding:.7cqw 1cqw; display:flex; flex-direction:column; justify-content:space-between; color:var(--dim); font-size:1.25cqw; font-variant-numeric:tabular-nums; white-space:nowrap; background:linear-gradient(160deg,rgba(20,55,130,.5),rgba(5,20,60,.5)); border:1px solid var(--edge); border-radius:1.6cqw; box-shadow:inset 0 0 0 .25cqw rgba(2,10,30,.6), inset 0 0 0 .3cqw rgba(120,180,255,.25); }
+  .ref div { display:flex; justify-content:space-between; gap:.6cqw; }
+  .warn { min-height:2.8cqw; font-size:2.3cqw; line-height:2.8cqw; font-weight:700; color:#ff9f2e; padding-left:1.8cqw; opacity:.8; }
+  .warn.err { opacity:1; color:#ffb347; text-shadow:0 0 1.2cqw rgba(255,159,46,.7); }
+  .row { display:flex; gap:1.4cqw; }
+  .fld { flex:1; min-width:0; background:rgba(2,12,40,.65); border:1px solid transparent; border-radius:1.1cqw; padding:.4cqw 1.2cqw; cursor:pointer; }
+  .fld.on { border-color:var(--acc); box-shadow:0 0 0 1px var(--acc), 0 0 1.6cqw rgba(74,163,255,.5); }
+  .fld small { display:block; font-size:1.35cqw; color:var(--dim); }
+  .fld output { display:block; font-size:2.9cqw; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-height:3.6cqw; }
+  .fld.calc output { color:#7fd0ff; }
+  /* Keypad (right, above the description) */
+  #pad { left:68.4%; top:8%; width:26.1%; height:44.5%; display:grid; grid-template-columns:repeat(4,1fr); grid-template-rows:repeat(4,1fr); gap:1.1cqw; }
+  #pad button { font:inherit; font-size:2.8cqw; color:var(--ink); background:var(--glass); border:1px solid var(--edge); border-radius:1.2cqw; cursor:pointer; backdrop-filter:blur(2px); }
+  #pad button:active { background:rgba(74,163,255,.55); }
+  #pad .fn { color:#7fd0ff; }
+  #pad [data-a="clear"] { color:#ff4d4d; font-weight:700; border-color:#ff4d4d; }
+  #pad .go { grid-row:span 2; background:rgba(40,120,230,.65); }
+  #pad .zero { grid-column:span 2; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="fields" class="abs">
+    <div class="grp">
+      <h2>Miles &amp; Yards</h2>
+      <div class="row">
+        <div class="fld on" data-k="mi"><small>Miles</small><output>0</output></div>
+        <div class="fld" data-k="yd"><small>Yards</small><output>0</output></div>
+      </div>
+      <div class="ref"><div><span>1 mile</span><span>=</span><span>1760 yds</span></div><div><span>3/4 mile</span><span>=</span><span>1320 yds</span></div><div><span>1/2 mile</span><span>=</span><span>880 yds</span></div><div><span>1/4 mile</span><span>=</span><span>440 yds</span></div></div>
+    </div>
+    <div class="warn" id="warn-y">Yards cannot exceed 1760</div>
+    <div class="grp">
+      <h2>Miles &amp; Chains</h2>
+      <div class="row">
+        <div class="fld" data-k="cmi"><small>Miles</small><output>0</output></div>
+        <div class="fld" data-k="ch"><small>Chains</small><output>0</output></div>
+      </div>
+      <div class="ref"><div><span>1 mile</span><span>=</span><span>80 chain</span></div><div><span>3/4 mile</span><span>=</span><span>60 chain</span></div><div><span>1/2 mile</span><span>=</span><span>40 chain</span></div><div><span>1/4 mile</span><span>=</span><span>20 chain</span></div></div>
+    </div>
+    <div class="warn" id="warn-c">Chains cannot exceed 80</div>
+    <div class="grp">
+      <h2>Chainage</h2>
+      <div class="row">
+        <div class="fld" data-k="m"><small>Metres</small><output>0</output></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="pad" class="abs">
+    <button>7</button><button>8</button><button>9</button><button class="fn" data-a="back">&#9003;</button>
+    <button>4</button><button>5</button><button>6</button><button class="fn" data-a="clear">C</button>
+    <button>1</button><button>2</button><button>3</button><button class="fn go" data-a="next">&#8644;</button>
+    <button class="zero">0</button><button>.</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const YD_MILE = 1760, YD_CHAIN = 22, CH_MILE = 80, M_YD = 0.9144;
+  const keys = ["mi", "yd", "cmi", "ch", "m"];
+  const el = {}, val = { mi: "", yd: "", cmi: "", ch: "", m: "" };
+  keys.forEach(k => el[k] = document.querySelector(`[data-k="${k}"]`));
+  let active = "mi";
+
+  const num = s => parseFloat(s) || 0;
+  const fmt = (n, dp) => String(+n.toFixed(dp));
+
+  // Splits a total in base units into whole big units and a remainder, handling rounding carry.
+  function split(total, size, dp) {
+    let big = Math.floor(total / size + 1e-9);
+    let rem = +(total - big * size).toFixed(dp);
+    if (rem >= size) { big += 1; rem = 0; }
+    return [big, rem];
+  }
+
+  const grpOf = k => (k === "mi" || k === "yd") ? "y" : (k === "cmi" || k === "ch") ? "c" : "m";
+
+  function recalc() {
+    const g = grpOf(active);
+    let total; // yards
+    if (g === "y") total = num(val.mi) * YD_MILE + num(val.yd);
+    else if (g === "c") total = (num(val.cmi) * CH_MILE + num(val.ch)) * YD_CHAIN;
+    else total = num(val.m) / M_YD;
+    if (g !== "y") { const [mi, yd] = split(total, YD_MILE, 0); val.mi = String(mi); val.yd = fmt(yd, 0); }
+    if (g !== "c") { const [cm, ch] = split(total / YD_CHAIN, CH_MILE, 2); val.cmi = String(cm); val.ch = fmt(ch, 2); }
+    if (g !== "m") val.m = (total * M_YD).toFixed(3);
+  }
+
+  const warn = { y: false, c: false };
+  const warnEl = { y: document.getElementById("warn-y"), c: document.getElementById("warn-c") };
+  const LIMITS = {
+    yd: { max: YD_MILE, big: "mi", grp: "y" },
+    ch: { max: CH_MILE, big: "cmi", grp: "c" }
+  };
+  const clearWarn = () => { warn.y = warn.c = false; };
+
+  function render() {
+    warnEl.y.classList.toggle("err", warn.y);
+    warnEl.c.classList.toggle("err", warn.c);
+    keys.forEach(k => {
+      el[k].classList.toggle("on", k === active);
+      el[k].classList.toggle("calc", grpOf(k) !== grpOf(active));
+      el[k].querySelector("output").textContent = val[k] === "" ? "0" : val[k];
+    });
+  }
+
+  function press(ch) {
+    clearWarn();
+    let s = val[active];
+    if (ch === ".") { if (active === "yd" || s.includes(".")) return; s = (s || "0") + "."; }
+    else { s = s === "0" ? ch : s + ch; }
+    if (active === "ch" && /\.\d{3,}$/.test(s)) return;
+    if (s.length > 9) return;
+    val[active] = s;
+    const lim = LIMITS[active];
+    if (lim) {
+      const n = num(s);
+      if (n === lim.max) { val[lim.big] = String(num(val[lim.big]) + 1); val[active] = ""; }
+      else if (n > lim.max) { keys.forEach(k => val[k] = ""); warn[lim.grp] = true; render(); return; }
+    }
+    recalc(); render();
+  }
+
+  function act(a) {
+    clearWarn();
+    if (a === "back") { val[active] = val[active].slice(0, -1); recalc(); }
+    else if (a === "clear") { keys.forEach(k => val[k] = ""); }
+    else if (a === "next") { active = keys[(keys.indexOf(active) + 1) % keys.length]; }
+    render();
+  }
+
+  keys.forEach(k => el[k].addEventListener("click", () => {
+    clearWarn();
+    const wasSrc = grpOf(k) === grpOf(active);
+    active = k;
+    // Editing a calculated pair starts it from scratch so typing replaces the shown result.
+    if (!wasSrc) { val[k] = ""; recalc(); }
+    render();
+  }));
+  document.querySelectorAll("#pad button").forEach(b =>
+    b.addEventListener("click", () => b.dataset.a ? act(b.dataset.a) : press(b.textContent)));
+  addEventListener("keydown", e => {
+    if (/^[0-9.]$/.test(e.key)) press(e.key);
+    else if (e.key === "Backspace") act("back");
+    else if (e.key === "Escape") act("clear");
+    else if (e.key === "Tab") { e.preventDefault(); act("next"); }
+  });
+  render();
+})();
+</script>
+</body>
+</html>
