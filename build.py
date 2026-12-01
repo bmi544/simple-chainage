@@ -5,7 +5,9 @@ Usage:    python build.py
 """
 import base64
 import hashlib
+import json
 import re
+import shutil
 from pathlib import Path
 
 import rcssmin
@@ -45,7 +47,65 @@ def minify(html):
     return html.strip()
 
 
+PWA_FILES = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png"]
+MANIFEST = {
+    "name": "Simple Chainage",
+    "short_name": "Chainage",
+    "description": "Miles, yards, chains and metres converter",
+    "start_url": "./",
+    "scope": "./",
+    "display": "standalone",
+    "orientation": "portrait",
+    "background_color": "#020a1f",
+    "theme_color": "#020a1f",
+    "icons": [
+        {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+        {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    ],
+}
+SW = """const CACHE = "simple-chainage-%s";
+const FILES = %s;
+self.addEventListener("install", e => {
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+});
+self.addEventListener("activate", e => {
+  e.waitUntil(caches.keys()
+    .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+    .then(() => self.clients.claim()));
+});
+self.addEventListener("fetch", e => {
+  if (e.request.method !== "GET") return;
+  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then(hit => hit || fetch(e.request)));
+});
+"""
+
+
+def build_pwa():
+    """Hosted app for GitHub Pages (docs/): readable page, manifest, offline service worker."""
+    out = ROOT / "docs"
+    out.mkdir(exist_ok=True)
+    html = (ROOT / "src/mobile.html").read_text(encoding="utf-8-sig")
+    html = html.replace('<link rel="icon" type="image/png" href="icon.png">',
+                        '<link rel="manifest" href="manifest.webmanifest">\n'
+                        '<link rel="icon" type="image/png" href="icon-192.png">')
+    html = html.replace('<link rel="apple-touch-icon" href="icon.png">',
+                        '<link rel="apple-touch-icon" href="icon-192.png">')
+    html = html.replace("</body>", '<script>if("serviceWorker"in navigator)addEventListener("load",()=>'
+                        'navigator.serviceWorker.register("sw.js"));</script>\n</body>')
+    html = re.sub(r"^(<!DOCTYPE html>)", r"\1\n" + NOTICE, html, count=1, flags=re.I)
+    (out / "index.html").write_text(html, encoding="utf-8")
+    (out / "manifest.webmanifest").write_text(json.dumps(MANIFEST, indent=2), encoding="utf-8")
+    for name in ("icon-192.png", "icon-512.png"):
+        shutil.copyfile(ROOT / name, out / name)
+    h = hashlib.sha256()
+    for name in PWA_FILES[1:]:
+        h.update((out / name).read_bytes())
+    (out / "sw.js").write_text(SW % (h.hexdigest()[:12], json.dumps(PWA_FILES)), encoding="utf-8")
+    print("docs/: PWA built")
+
+
 def build():
+    build_pwa()
     bg = data_uri(BG)
     icon = data_uri(ICON_SMALL)
     sums = []
